@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "发布版本号（不带 v 前缀，例如 1.2.3）"
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -19,12 +25,52 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, windows-latest]
-        python: ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+        include:
+          - os: ubuntu-24.04
+            python: "3.8"
+          - os: ubuntu-24.04
+            python: "3.9"
+          - os: ubuntu-24.04
+            python: "3.10"
+          - os: ubuntu-24.04
+            python: "3.11"
+          - os: ubuntu-24.04
+            python: "3.12"
+          - os: ubuntu-24.04
+            python: "3.13"
+          - os: ubuntu-24.04
+            python: "3.14"
+          - os: windows-latest
+            python: "3.8"
+          - os: windows-latest
+            python: "3.9"
+          - os: windows-latest
+            python: "3.10"
+          - os: windows-latest
+            python: "3.11"
+          - os: windows-latest
+            python: "3.12"
+          - os: windows-latest
+            python: "3.13"
+          - os: windows-latest
+            python: "3.14"
 
     steps:
       - name: Checkout main repo
         uses: actions/checkout@v6
+
+      # 手动触发时自动创建并推送 tag（tag push 触发时已存在，跳过）
+      - name: Create and push tag for manual dispatch
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          TAG="v${{ github.event.inputs.version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if ! git ls-remote --exit-code --tags origin "refs/tags/${TAG}" > /dev/null 2>&1; then
+            git tag "${TAG}"
+            git push origin "${TAG}"
+          fi
+          echo "GITHUB_REF=refs/tags/${TAG}" >> "$GITHUB_ENV"
 
       - name: Clone Codeup private repo
         run: |
@@ -139,6 +185,7 @@ jobs:
       - name: Create GitHub Release with assets
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', github.event.inputs.version) || github.ref_name }}
           files: dist/*
           generate_release_notes: true
         env:
