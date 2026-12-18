@@ -67,9 +67,18 @@ jobs:
           TAG="v${{ github.event.inputs.version }}"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          if ! git ls-remote --exit-code --tags origin "refs/tags/${TAG}" > /dev/null 2>&1; then
+          # --tags 时 pattern 须用短标签名；exit 2=未找到，其他非零=命令错误
+          git ls-remote --exit-code --tags origin "${TAG}" > /dev/null 2>&1
+          RESULT=$?
+          if [ "$RESULT" -eq 2 ]; then
+            echo "Tag ${TAG} not found on remote, creating..."
             git tag "${TAG}"
             git push origin "${TAG}"
+          elif [ "$RESULT" -ne 0 ]; then
+            echo "Error: git ls-remote failed with exit code ${RESULT}"
+            exit "$RESULT"
+          else
+            echo "Tag ${TAG} already exists on remote, skipping."
           fi
           echo "GITHUB_REF=refs/tags/${TAG}" >> "$GITHUB_ENV"
 
